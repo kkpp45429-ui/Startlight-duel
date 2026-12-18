@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星辉牌局 · Starlight Duel</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif}
+  body{background:#070b1d;color:#eef2ff;min-height:100vh;overflow-x:hidden;
+    background-image:radial-gradient(900px 500px at 50% -10%,#2b3a8f55,transparent),radial-gradient(700px 420px at 90% 110%,#7a2b8f44,transparent),radial-gradient(600px 400px at 5% 100%,#0e5f6e44,transparent)}
+  .stars{position:fixed;inset:0;pointer-events:none;opacity:.7}
+  .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#cfe0ff;animation:tw 2.6s infinite alternate}
+  @keyframes tw{from{opacity:.25}to{opacity:1}}
+  .screen{display:none;min-height:100vh;padding:22px 28px;position:relative}
+  .screen.active{display:flex;flex-direction:column}
+  /* ---------- title ---------- */
+  #scr-title{align-items:center;justify-content:center;text-align:center}
+  .logo{font-size:88px;font-weight:900;letter-spacing:10px;line-height:1.05;
+    background:linear-gradient(180deg,#fff7d6,#ffd34d 45%,#ff9a3d);-webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 60px #ffd34d33;filter:drop-shadow(0 6px 22px #000a)}
+  .logo-en{font-size:26px;letter-spacing:14px;color:#9db8ff;margin-top:8px;font-weight:700}
+  .tagline{margin-top:20px;font-size:21px;color:#d7e2ff}
+  .title-cards{display:flex;gap:18px;margin:34px 0 8px;perspective:900px}
+  .title-cards .card{transform:rotate(var(--r)) translateY(var(--y));animation:floaty 3.4s ease-in-out infinite alternate}
+  @keyframes floaty{from{margin-top:0}to{margin-top:-14px}}
+  .btn{cursor:pointer;border:none;border-radius:16px;padding:16px 54px;font-size:24px;font-weight:900;letter-spacing:4px;color:#2a1a00;
+    background:linear-gradient(180deg,#ffe89a,#ffb52e);box-shadow:0 10px 30px #ffb52e55,inset 0 2px 0 #fff9;transition:.15s}
+  .btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 16px 38px #ffb52e77}
+  .btn.ghost{background:#ffffff14;color:#dbe7ff;border:1px solid #5b74c9;box-shadow:none;font-size:19px;padding:13px 34px}
+  .rules{margin-top:26px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  .rule{background:#101a42cc;border:1px solid #35509e;border-radius:14px;padding:12px 18px;font-size:16px;color:#c9d8ff}
+  .rule b{color:#ffd34d;font-size:19px}
+  /* ---------- cards ---------- */
+  .card{width:138px;height:186px;border-radius:14px;position:relative;flex:none;cursor:pointer;user-select:none;
+    background:linear-gradient(165deg,var(--c1),var(--c2));border:3px solid var(--bd);
+    box-shadow:0 12px 26px #000c,inset 0 0 0 2px #ffffff22,inset 0 -26px 34px #0007;transition:transform .18s,box-shadow .18s}
+  .card:hover{transform:translateY(-14px) scale(1.05);z-index:5}
+  .card .cost{position:absolute;top:-10px;left:-10px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+    font-size:23px;font-weight:900;color:#062a4d;background:radial-gradient(circle at 35% 30%,#bdeaff,#2ea8ff 60%,#0b5fc0);
+    border:2px solid #dff4ff;box-shadow:0 4px 12px #000a;z-index:2}
+  .card .art{height:70px;margin:14px 10px 0;border-radius:10px;display:grid;place-items:center;font-size:52px;
+    background:radial-gradient(circle at 50% 35%,#ffffff33,transparent 65%),linear-gradient(180deg,#0003,#0006);border:1px solid #ffffff30}
+  .card .name{text-align:center;font-size:18px;font-weight:900;margin-top:7px;text-shadow:0 2px 4px #000}
+  .card .desc{text-align:center;font-size:12.5px;line-height:1.35;color:#e8efff;padding:3px 9px;min-height:34px}
+  .card .stats{position:absolute;bottom:7px;left:9px;right:9px;display:flex;justify-content:space-between}
+  .stat{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:21px;font-weight:900;border:2px solid #fff8;box-shadow:0 4px 10px #000a}
+  .atk{background:linear-gradient(180deg,#ffb03a,#e06400);color:#fff}
+  .hp{background:linear-gradient(180deg,#ff7a7a,#c40f2e);color:#fff}
+  .rarity{position:absolute;top:8px;right:9px;font-size:12px;font-weight:900;letter-spacing:1px;color:var(--bd);text-shadow:0 1px 3px #000}
+  .card.disabled{filter:grayscale(.75) brightness(.65);cursor:not-allowed}
+  .card.selected{outline:4px solid #ffd34d;transform:translateY(-16px) scale(1.07)}
+  .card.frozen::after{content:"❄ 冻结";position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:900;color:#dff6ff;background:#7fd4ff44;border-radius:12px}
+  .card.shielded::before{content:"🛡";position:absolute;top:30px;right:6px;font-size:24px;filter:drop-shadow(0 2px 4px #000);z-index:2}
+  /* ---------- battle ---------- */
+  #scr-battle{gap:6px;padding:14px 24px}
+  #scr-battle .card{width:116px;height:158px}
+  #scr-battle .board{flex:none}
+  #scr-battle .avatar{width:54px;height:54px;font-size:32px}
+  #hand .card{height:148px}
+  #hand .card .art{height:44px;font-size:34px}
+  .card .desc{overflow:hidden}
+  #scr-battle .card .art{height:56px;font-size:40px;margin-top:12px}
+  #scr-battle .card .name{font-size:16px;margin-top:4px}
+  #scr-battle .card .desc{font-size:11.5px;min-height:28px}
+  .hero-row{display:flex;align-items:center;gap:18px}
+  .hero{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#141f52ee,#0b1233ee);border:2px solid #3c55a8;
+    border-radius:18px;padding:9px 20px 9px 11px;box-shadow:0 10px 26px #000a}
+  .hero.targetable{outline:4px solid #ff5a5a;cursor:pointer}
+  .avatar{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-size:40px;border:3px solid #ffd34d;
+    background:radial-gradient(circle at 35% 30%,#3d55c9,#141f52)}
+  .hero .who{font-size:20px;font-weight:900}
+  .hero .sub{font-size:13px;color:#9db8ff}
+  .hpbar{width:230px;height:20px;background:#2a0d18;border:2px solid #7a2440;border-radius:11px;overflow:hidden;position:relative;margin-top:4px}
+  .hpbar i{display:block;height:100%;background:linear-gradient(90deg,#ff5a5a,#ffb03a);transition:width .5s}
+  .hpbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:900;text-shadow:0 1px 3px #000}
+  .badge{display:flex;flex-direction:column;align-items:center;background:#101a42;border:2px solid #35509e;border-radius:14px;padding:5px 14px;min-width:78px}
+  .badge b{font-size:25px;line-height:1.1}
+  .badge small{font-size:12px;color:#9db8ff}
+  .energy b{color:#54c8ff}.shieldb b{color:#8fe3ff}.deckb b{color:#ffd34d}
+  .spacer{flex:1}
+  .turn-banner{font-size:21px;font-weight:900;padding:10px 22px;border-radius:14px;background:linear-gradient(90deg,#ffb52e,#ff7a3d);color:#331c00;box-shadow:0 8px 24px #ff9a3d55}
+  .board{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;
+    background:radial-gradient(760px 300px at 50% 50%,#1d2c6e88,transparent),linear-gradient(180deg,#0d173f99,#0a113099);
+    border:2px solid #2c418c;border-radius:24px;padding:10px 20px;box-shadow:inset 0 0 60px #000a}
+  .side{display:flex;gap:16px;justify-content:center;align-items:center;min-height:162px}
+  .side-label{writing-mode:vertical-rl;font-size:15px;letter-spacing:5px;color:#7f97dd;font-weight:700}
+  .slot-empty{width:116px;height:158px;border:2px dashed #35509e66;border-radius:14px;display:grid;place-items:center;color:#4d63ad;font-size:15px}
+  .divider{display:flex;align-items:center;gap:16px;color:#ffd34d;font-weight:900;letter-spacing:6px}
+  .divider::before,.divider::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,#ffd34d88,transparent)}
+  .hand{display:flex;gap:14px;justify-content:center;align-items:flex-end;min-height:172px;padding-top:12px}
+  .hand .card{margin:0 -4px}
+  .controls{display:flex;align-items:center;gap:16px}
+  .log{flex:1;min-width:280px;background:#0a1130cc;border:1px solid #2c418c;border-radius:13px;padding:9px 16px;font-size:15.5px;color:#c9d8ff;min-height:44px;display:flex;align-items:center}
+  .log b{color:#ffd34d}
+  #end-turn{font-size:21px;padding:15px 40px}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .dmg-float{position:fixed;font-size:34px;font-weight:900;color:#ff6b6b;text-shadow:0 3px 8px #000;pointer-events:none;animation:rise 1s forwards;z-index:50}
+  @keyframes rise{to{transform:translateY(-64px);opacity:0}}
+  /* ---------- end screens ---------- */
+  .end{align-items:center;justify-content:center;text-align:center}
+  .end .big{font-size:110px;line-height:1}
+  .end h1{font-size:84px;font-weight:900;letter-spacing:12px;margin:14px 0 6px}
+  .win h1{background:linear-gradient(180deg,#fff7d6,#ffd34d,#ff9a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lose h1{color:#aebadd}
+  .end p{font-size:22px;color:#d7e2ff}
+  .scoreboard{display:flex;gap:16px;margin:30px 0}
+  .score{background:#101a42cc;border:2px solid #35509e;border-radius:18px;padding:16px 30px}
+  .score b{display:block;font-size:42px;color:#ffd34d}
+  .score small{color:#9db8ff;font-size:15px}
+  .kbd-hint{font-size:14px;color:#7f97dd;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+
+<!-- TITLE -->
+<section class="screen" id="scr-title">
+  <div class="logo">星辉牌局</div>
+  <div class="logo-en">STARLIGHT DUEL</div>
+  <div class="tagline">组建你的星辉战队 · 用策略击败暗影牌手 · 先把对手生命打到 0 者胜</div>
+  <div class="title-cards" id="title-cards"></div>
+  <button class="btn" id="start-btn">▶ 开始对战</button>
+  <div class="rules">
+    <div class="rule">💎 <b>能量</b> 每回合 +1 并回满</div>
+    <div class="rule">🃏 <b>出牌</b> 点击手牌召唤随从</div>
+    <div class="rule">⚔️ <b>攻击</b> 点随从再点目标</div>
+    <div class="rule">🛡❄️ <b>特效</b> 护盾 · 冻结 · 抽牌 · 治疗</div>
+    <div class="rule">❤️ <b>生命 30</b> 先打空对手者胜</div>
+  </div>
+  <div class="kbd-hint">键盘：空格 = 结束回合 · 1–7 = 选择手牌 · Esc = 取消选择</div>
+</section>
+
+<!-- BATTLE -->
+<section class="screen" id="scr-battle">
+  <div class="hero-row">
+    <div class="hero" id="hero-foe">
+      <div class="avatar">🦉</div>
+      <div><div class="who">暗影牌手 · 夜枭</div><div class="sub">AI 对手 · 手牌 <span id="foe-hand-n">4</span> 张</div>
+      <div class="hpbar"><i id="foe-hp-fill"></i><span id="foe-hp-txt"></span></div></div>
+    </div>
+    <div class="badge shieldb"><b id="foe-shield">0</b><small>🛡 护盾</small></div>
+    <div class="badge energy"><b id="foe-energy">0/0</b><small>💎 能量</small></div>
+    <div class="spacer"></div>
+    <div class="turn-banner" id="turn-banner">你的回合</div>
+    <div class="badge deckb"><b id="turn-n">1</b><small>回合</small></div>
+  </div>
+
+  <div class="board">
+    <div class="side"><div class="side-label">对手场上</div><div id="foe-board" style="display:flex;gap:16px"></div></div>
+    <div class="divider">⚔ 星辉战场 ⚔</div>
+    <div class="side"><div class="side-label">你的场上</div><div id="my-board" style="display:flex;gap:16px"></div></div>
+  </div>
+
+  <div class="hero-row">
+    <div class="hero" id="hero-me">
+      <div class="avatar">🧙</div>
+      <div><div class="who">你 · 星辉法师</div><div class="sub">点击手牌出牌 · 点随从再点目标攻击</div>
+      <div class="hpbar"><i id="my-hp-fill"></i><span id="my-hp-txt"></span></div></div>
+    </div>
+    <div class="badge shieldb"><b id="my-shield">0</b><small>🛡 护盾</small></div>
+    <div class="badge energy"><b id="my-energy">0/0</b><small>💎 能量</small></div>
+    <div class="badge deckb"><b id="my-deck">0</b><small>🂠 牌库</small></div>
+    <div class="spacer"></div>
+    <div class="log" id="log">对战开始！</div>
+    <button class="btn" id="end-turn">结束回合 ⏭</button>
+  </div>
+  <div class="hand" id="hand"></div>
+</section>
+
+<!-- WIN -->
+<section class="screen end win" id="scr-win">
+  <div class="big">🏆</div><h1>胜利！</h1>
+  <p>暗影牌手夜枭被你的星辉战队击败，牌桌之王就是你！</p>
+  <div class="scoreboard">
+    <div class="score"><b id="win-hp">18</b><small>❤️ 剩余生命</small></div>
+    <div class="score"><b id="win-turns">7</b><small>🔁 对战回合</small></div>
+    <div class="score"><b id="win-dmg">34</b><small>⚔️ 总伤害</small></div>
+    <div class="score"><b>★★★</b><small>⭐ 评级</small></div>
+  </div>
+  <button class="btn" onclick="startGame()">↻ 再来一局</button>
+</section>
+
+<!-- LOSE -->
+<section class="screen end lose" id="scr-lose">
+  <div class="big">🌑</div><h1>败北</h1>
+  <p>夜枭的暗影吞没了星辉……调整出牌节奏，下一局赢回来！</p>
+  <div class="scoreboard">
+    <div class="score"><b id="lose-foe">9</b><small>🦉 对手剩余生命</small></div>
+    <div class="score"><b id="lose-turns">8</b><small>🔁 坚持回合</small></div>
+    <div class="score"><b id="lose-dmg">21</b><small>⚔️ 总伤害</small></div>
+    <div class="score"><b>★</b><small>⭐ 评级</small></div>
+  </div>
+  <button class="btn" onclick="startGame()">↻ 重新挑战</button>
+</section>
+
+<script>
+"use strict";
+/* ============ card pool (original) ============ */
+const POOL=[
+ {name:"星尘精灵",icon:"🧚",cost:1,atk:2,hp:2,rar:"普通",c1:"#1d5c4d",c2:"#0b2e3a",bd:"#7fe3c0",fx:"",desc:"轻盈的星尘使者"},
+ {name:"焰尾狐",icon:"🦊",cost:2,atk:3,hp:2,rar:"普通",c1:"#8f3a10",c2:"#471a08",bd:"#ffb03a",fx:"",desc:"尾巴燃着星火"},
+ {name:"岩石守卫",icon:"🗿",cost:2,atk:1,hp:6,rar:"普通",c1:"#4a4a5e",c2:"#22222f",bd:"#c9c9d9",fx:"shield",desc:"🛡 入场获得护盾，抵挡一次伤害"},
+ {name:"寒霜法师",icon:"🧊",cost:3,atk:3,hp:4,rar:"稀有",c1:"#155e8a",c2:"#0a2c4d",bd:"#54c8ff",fx:"freeze",desc:"❄ 入场冻结一个敌方随从"},
+ {name:"治愈花妖",icon:"🌸",cost:3,atk:2,hp:4,rar:"稀有",c1:"#8a2b5e",c2:"#47102e",bd:"#ff9ad5",fx:"heal",desc:"💚 入场为你恢复 4 点生命"},
+ {name:"雷霆骑士",icon:"⚡",cost:4,atk:5,hp:4,rar:"稀有",c1:"#7a6410",c2:"#3d2f06",bd:"#ffd34d",fx:"",desc:"冲锋！入场即可攻击",charge:true},
+ {name:"星图学者",icon:"🔭",cost:4,atk:3,hp:5,rar:"稀有",c1:"#2b3a8f",c2:"#141f52",bd:"#9db8ff",fx:"draw",desc:"🂠 入场抽 2 张牌"},
+ {name:"影刃刺客",icon:"🗡️",cost:5,atk:7,hp:3,rar:"史诗",c1:"#3d1452",c2:"#1c0730",bd:"#c77dff",fx:"",desc:"高攻低防，一击致命"},
+ {name:"熔火巨像",icon:"🌋",cost:6,atk:6,hp:9,rar:"史诗",c1:"#8f1d1d",c2:"#471008",bd:"#ff7a3d",fx:"shield",desc:"🛡 入场获得护盾"},
+ {name:"星辉巨龙",icon:"🐉",cost:8,atk:10,hp:10,rar:"传说",c1:"#8a6410",c2:"#2b1d05",bd:"#ffe89a",fx:"draw",desc:"🂠 入场抽 2 张牌 · 星辉之王"},
+ {name:"月影猫",icon:"🐈‍⬛",cost:2,atk:2,hp:3,rar:"普通",c1:"#23233d",c2:"#0d0d1f",bd:"#8f97c9",fx:"draw",desc:"🂠 入场抽 1 张牌"},
+ {name:"荆棘树人",icon:"🌳",cost:5,atk:4,hp:8,rar:"史诗",c1:"#1d5c2b",c2:"#0b2e14",bd:"#7fe38f",fx:"heal",desc:"💚 入场为你恢复 4 点生命"},
+];
+let uid=0;
+const mkCard=t=>({...t,id:++uid,curHp:t.hp,shield:t.fx==="shield",frozen:false,ready:!!t.charge});
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const buildDeck=()=>shuffle([...POOL,...POOL].map(mkCard));
+
+let G=null;
+function newState(){
+  return {turn:1,phase:"me",totalDmg:0,
+    me:{hp:30,maxHp:30,shield:0,energy:1,maxEnergy:1,deck:buildDeck(),hand:[],board:[]},
+    foe:{hp:30,maxHp:30,shield:0,energy:1,maxEnergy:1,deck:buildDeck(),hand:[],board:[]},
+    selHand:-1,selBoard:-1};
+}
+function draw(p,n){for(let i=0;i<n&&p.deck.length&&p.hand.length<7;i++)p.hand.push(p.deck.pop())}
+function log(html){document.getElementById("log").innerHTML=html}
+function floatDmg(el,txt,color){if(!el)return;const r=el.getBoundingClientRect(),d=document.createElement("div");
+  d.className="dmg-float";d.textContent=txt;if(color)d.style.color=color;
+  d.style.left=(r.left+r.width/2-20)+"px";d.style.top=(r.top+10)+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}
+
+function cardEl(c,opts={}){
+  const d=document.createElement("div");d.className="card"+(opts.disabled?" disabled":"")+(opts.selected?" selected":"")+(c.frozen?" frozen":"")+(c.shield?" shielded":"");
+  d.style.setProperty("--c1",c.c1);d.style.setProperty("--c2",c.c2);d.style.setProperty("--bd",c.bd);
+  d.innerHTML=`<div class="cost">${c.cost}</div><div class="rarity">${c.rar}</div>
+    <div class="art">${c.icon}</div><div class="name">${c.name}</div><div class="desc">${c.desc}</div>
+    <div class="stats"><div class="stat atk">⚔${c.atk}</div><div class="stat hp">❤${opts.board?c.curHp:c.hp}</div></div>`;
+  if(opts.onClick)d.onclick=opts.onClick;
+  return d;
+}
+function render(){
+  const {me,foe}=G;
+  const set=(id,v)=>document.getElementById(id).textContent=v;
+  set("foe-hand-n",foe.hand.length);set("foe-shield",foe.shield);set("my-shield",me.shield);
+  set("foe-energy",foe.energy+"/"+foe.maxEnergy);set("my-energy",me.energy+"/"+me.maxEnergy);
+  set("my-deck",me.deck.length);set("turn-n",G.turn);
+  for(const[who,p]of[["foe",foe],["my",me]]){
+    document.getElementById(who+"-hp-fill").style.width=Math.max(0,p.hp/p.maxHp*100)+"%";
+    set(who+"-hp-txt",`❤️ ${Math.max(0,p.hp)} / ${p.maxHp}`);
+  }
+  document.getElementById("turn-banner").textContent=G.phase==="me"?"⭐ 你的回合":"🦉 对手回合";
+  document.getElementById("end-turn").disabled=G.phase!=="me";
+  document.getElementById("end-turn").style.opacity=G.phase==="me"?1:.45;
+  const fb=document.getElementById("foe-board"),mb=document.getElementById("my-board");
+  fb.innerHTML="";mb.innerHTML="";
+  foe.board.forEach((c,i)=>fb.appendChild(cardEl(c,{board:true,onClick:()=>attackTarget("board",i)})));
+  if(!foe.board.length)fb.innerHTML='<div class="slot-empty">暂无随从</div>';
+  me.board.forEach((c,i)=>mb.appendChild(cardEl(c,{board:true,selected:G.selBoard===i,
+    disabled:G.phase!=="me"||!c.ready||c.frozen,onClick:()=>selectBoard(i)})));
+  if(!me.board.length)mb.innerHTML='<div class="slot-empty">点击手牌召唤随从</div>';
+  const hand=document.getElementById("hand");hand.innerHTML="";
+  me.hand.forEach((c,i)=>hand.appendChild(cardEl(c,{selected:G.selHand===i,
+    disabled:G.phase!=="me"||c.cost>me.energy||me.board.length>=5,onClick:()=>playCard(i)})));
+  document.getElementById("hero-foe").classList.toggle("targetable",G.selBoard>=0);
+}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active")}
+function checkEnd(){
+  if(G.foe.hp<=0){document.getElementById("win-hp").textContent=Math.max(0,G.me.hp);
+    document.getElementById("win-turns").textContent=G.turn;
+    document.getElementById("win-dmg").textContent=G.totalDmg;show("scr-win");return true}
+  if(G.me.hp<=0){document.getElementById("lose-foe").textContent=Math.max(0,G.foe.hp);
+    document.getElementById("lose-turns").textContent=G.turn;
+    document.getElementById("lose-dmg").textContent=G.totalDmg;show("scr-lose");return true}
+  return false;
+}
+function applyFx(p,opp,c){
+  if(c.fx==="heal"){p.hp=Math.min(p.maxHp,p.hp+4);log(`💚 <b>${c.name}</b> 为${p===G.me?"你":"对手"}恢复 4 点生命`)}
+  if(c.fx==="draw"){draw(p,c.rar==="传说"?2:1);log(`🂠 <b>${c.name}</b> 抽了牌`)}
+  if(c.fx==="freeze"&&opp.board.length){const t=opp.board[Math.floor(Math.random()*opp.board.length)];
+    t.frozen=true;log(`❄ <b>${c.name}</b> 冻结了 <b>${t.name}</b>`)}
+  if(c.fx==="shield")log(`🛡 <b>${c.name}</b> 带着护盾入场`);
+}
+function playCard(i){
+  if(G.phase!=="me")return;const c=G.me.hand[i];
+  if(c.cost>G.me.energy){log("💎 能量不足！");return}
+  if(G.me.board.length>=5){log("场上最多 5 个随从");return}
+  G.me.energy-=c.cost;G.me.hand.splice(i,1);c.curHp=c.hp;c.ready=!!c.charge;G.me.board.push(c);
+  G.selHand=-1;log(`🃏 你召唤了 <b>${c.name}</b>（⚔${c.atk} ❤${c.hp}）`);applyFx(G.me,G.foe,c);render();
+}
+function selectBoard(i){
+  if(G.phase!=="me")return;const c=G.me.board[i];
+  if(c.frozen){log("❄ 该随从被冻结，本回合不能攻击");return}
+  if(!c.ready){log("💤 随从刚入场，下回合才能攻击（冲锋除外）");return}
+  G.selBoard=G.selBoard===i?-1:i;
+  log(G.selBoard>=0?`⚔ 已选中 <b>${c.name}</b>，点击敌方随从或对手头像攻击`:"已取消选择");render();
+}
+function hurtHero(p,dmg,el){
+  if(p.shield>0){p.shield--;log("🛡 护盾抵挡了这次伤害！");floatDmg(el,"护盾抵挡","#8fe3ff");return 0}
+  p.hp-=dmg;floatDmg(el,"-"+dmg);if(el){el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake")}return dmg;
+}
+function attackTarget(kind,i){
+  if(G.phase!=="me"||G.selBoard<0)return;
+  const att=G.me.board[G.selBoard];att.ready=false;G.selBoard=-1;
+  if(kind==="hero"){const d=hurtHero(G.foe,att.atk,document.getElementById("hero-foe"));
+    G.totalDmg+=d;log(`⚔ <b>${att.name}</b> 直击对手，造成 ${d} 点伤害！`)}
+  else{const def=G.foe.board[i];
+    if(def.shield){def.shield=false;log(`🛡 <b>${def.name}</b> 的护盾抵挡了攻击`)}
+    else{def.curHp-=att.atk;G.totalDmg+=att.atk;log(`⚔ <b>${att.name}</b> 攻击 <b>${def.name}</b>`)}
+    att.curHp-=def.atk;
+    G.foe.board=G.foe.board.filter(x=>x.curHp>0);G.me.board=G.me.board.filter(x=>x.curHp>0);}
+  render();checkEnd();
+}
+document.getElementById("hero-foe").onclick=()=>attackTarget("hero",-1);
+function aiTurn(){
+  const {me,foe}=G;foe.maxEnergy=Math.min(10,foe.maxEnergy+ (G.turn>1?1:0));foe.energy=foe.maxEnergy;
+  draw(foe,1);foe.board.forEach(c=>{if(!c.frozen)c.ready=true});
+  let played=true;
+  while(played){played=false;
+    foe.hand.sort((a,b)=>b.cost-a.cost);
+    const i=foe.hand.findIndex(c=>c.cost<=foe.energy&&foe.board.length<5);
+    if(i>=0){const c=foe.hand.splice(i,1)[0];foe.energy-=c.cost;c.curHp=c.hp;c.ready=!!c.charge;
+      foe.board.push(c);log(`🦉 对手召唤了 <b>${c.name}</b>（⚔${c.atk} ❤${c.hp}）`);applyFx(foe,me,c);played=true}}
+  render();
+  const attackers=foe.board.filter(c=>c.ready&&!c.frozen);
+  let step=0;
+  const doAttack=()=>{
+    if(checkEnd())return;
+    if(step>=attackers.length){endAiTurn();return}
+    const att=attackers[step++];if(att.curHp<=0)return doAttack();
+    att.ready=false;
+    const killable=me.board.filter(c=>!c.shield&&c.curHp<=att.atk).sort((a,b)=>b.atk-a.atk)[0];
+    const threat=me.board.filter(c=>c.atk>=6).sort((a,b)=>b.atk-a.atk)[0];
+    const target=killable||threat;
+    if(target&&(me.hp>att.atk||target)){
+      if(target.shield)target.shield=false;else target.curHp-=att.atk;
+      att.curHp-=target.atk;log(`🦉 <b>${att.name}</b> 攻击你的 <b>${target.name}</b>`);
+      me.board=me.board.filter(x=>x.curHp>0);foe.board=foe.board.filter(x=>x.curHp>0);
+    }else{hurtHero(me,att.atk,document.getElementById("hero-me"));
+      log(`🦉 <b>${att.name}</b> 直击你，造成 ${att.atk} 点伤害！`)}
+    render();setTimeout(doAttack,650);
+  };
+  setTimeout(doAttack,700);
+}
+function endAiTurn(){
+  foeUnfreeze();G.turn++;G.phase="me";
+  G.me.maxEnergy=Math.min(10,G.me.maxEnergy+1);G.me.energy=G.me.maxEnergy;
+  draw(G.me,1);G.me.board.forEach(c=>{if(!c.frozen)c.ready=true});
+  log(`⭐ 第 ${G.turn} 回合，轮到你了！能量 ${G.me.energy} 点`);render();checkEnd();
+}
+function foeUnfreeze(){G.foe.board.forEach(c=>c.frozen=false);G.me.board.forEach(c=>c.frozen=false)}
+document.getElementById("end-turn").onclick=()=>{
+  if(G.phase!=="me")return;G.phase="foe";G.selBoard=-1;G.selHand=-1;
+  log("🦉 对手回合……");render();setTimeout(aiTurn,600);
+};
+document.addEventListener("keydown",e=>{
+  if(!document.getElementById("scr-battle").classList.contains("active"))return;
+  if(e.code==="Space"){e.preventDefault();document.getElementById("end-turn").click()}
+  if(e.key>="1"&&e.key<="7")playCard(+e.key-1);
+  if(e.key==="Escape"){G.selBoard=-1;G.selHand=-1;render()}
+});
+function startGame(){
+  G=newState();draw(G.me,4);draw(G.foe,4);show("scr-battle");
+  log("⭐ 对战开始！点击手牌召唤随从，结束回合后对手行动");render();
+}
+document.getElementById("start-btn").onclick=startGame;
+
+/* title showcase cards */
+[9,4,5,2].forEach((idx,i)=>{const c=mkCard(POOL[idx]);const el=cardEl(c);
+  el.style.setProperty("--r",[-7,-2,3,8][i]+"deg");el.style.setProperty("--y",[10,0,0,10][i]+"px");
+  document.getElementById("title-cards").appendChild(el)});
+/* stars */
+const stars=document.getElementById("stars");
+for(let i=0;i<90;i++){const s=document.createElement("i");
+  s.style.left=Math.random()*100+"%";s.style.top=Math.random()*100+"%";
+  s.style.animationDelay=(Math.random()*2.6)+"s";stars.appendChild(s)}
+
+/* ?screen= deep links for screenshots / demos */
+const q=new URLSearchParams(location.search).get("screen");
+if(q==="battle"){
+  G=newState();G.turn=6;G.totalDmg=17;
+  G.me.hp=22;G.me.shield=1;G.me.maxEnergy=6;G.me.energy=4;
+  G.foe.hp=19;G.foe.shield=0;G.foe.maxEnergy=6;G.foe.energy=2;
+  draw(G.me,5);draw(G.foe,4);
+  const put=(p,idx,hp,ready,shield)=>{const c=mkCard(POOL[idx]);c.curHp=hp;c.ready=ready;c.shield=!!shield;p.board.push(c)};
+  put(G.foe,7,3,true);put(G.foe,2,4,true,true);put(G.foe,3,4,false);
+  put(G.me,5,4,true);put(G.me,8,7,true,true);put(G.me,1,2,true);
+  G.me.hand=[mkCard(POOL[9]),mkCard(POOL[3]),mkCard(POOL[4]),mkCard(POOL[0]),mkCard(POOL[11])];
+  show("scr-battle");log("⭐ 第 6 回合：<b>雷霆骑士</b> 可以攻击，点击它再点目标！");render();
+}else if(q==="win"){G=newState();show("scr-win")}
+else if(q==="lose"){G=newState();show("scr-lose")}
+else show("scr-title");
+</script>
+</body>
+</html>
